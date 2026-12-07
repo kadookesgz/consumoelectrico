@@ -47,6 +47,7 @@ fieldset.zone{border:1px solid #25334b;border-radius:12px;padding:6px 14px 14px;
 <div><label>IP</label><input name="z{{ i }}_ip" value="{{ z.ip }}" placeholder="192.168.x.x"></div>
 <div><label>Puerto Modbus</label><input name="z{{ i }}_port" type="number" value="{{ z.port }}"></div>
 <div><label>Slave ID Modbus</label><input name="z{{ i }}_slave_id" type="number" value="{{ z.slave_id }}"></div>
+<div><label>Protocolo (PM710)</label><select name="z{{ i }}_framer"><option value="tcp" {{ 'selected' if z.framer != 'rtu' }}>Modbus TCP</option><option value="rtu" {{ 'selected' if z.framer == 'rtu' }}>RTU sobre TCP (transparente)</option></select></div>
 <div><label>Tensión (PM710)</label><select name="z{{ i }}_voltage"><option value="ll" {{ 'selected' if z.voltage != 'ln' }}>Fase-fase (1014)</option><option value="ln" {{ 'selected' if z.voltage == 'ln' }}>Fase-neutro (1016)</option></select></div>
 <div><label>Dentro de</label><select name="z{{ i }}_parent"><option value="">— (ninguna)</option>{% for k2, z2 in zones.items() if k2 != key %}<option value="{{ k2 }}" {{ 'selected' if z.parent == k2 }}>{{ z2.name or k2 }}</option>{% endfor %}</select></div>
 <div><label>Avisar si supera (W, 0 = no)</label><input name="z{{ i }}_power_alert_w" type="number" step="1" min="0" value="{{ z.power_alert_w|int }}"></div>
@@ -59,7 +60,7 @@ fieldset.zone{border:1px solid #25334b;border-radius:12px;padding:6px 14px 14px;
 </div></fieldset>
 {% endmacro %}
 {% for key, z in zones.items() %}{{ zone_fields(loop.index0, key, z, False) }}{% endfor %}
-{{ zone_fields(zones|length, '', {'name': '', 'model': 'pro_em', 'ip': '', 'port': 502, 'slave_id': 1, 'voltage': 'll', 'parent': '', 'power_alert_w': 0, 'power_alert_minutes': 2, 'enabled': True, 'fixed_costs': False}, True) }}
+{{ zone_fields(zones|length, '', {'name': '', 'model': 'pro_em', 'ip': '', 'port': 502, 'slave_id': 1, 'voltage': 'll', 'framer': 'tcp', 'parent': '', 'power_alert_w': 0, 'power_alert_minutes': 2, 'enabled': True, 'fixed_costs': False}, True) }}
 <p class="hint">Para añadir un medidor, rellena al menos el identificador y la IP en «Añadir un medidor».</p>
 </section>
 

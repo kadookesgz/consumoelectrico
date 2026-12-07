@@ -9,6 +9,7 @@ from pathlib import Path
 import aiohttp
 from esios_api import PVPCData
 from pymodbus.client import ModbusTcpClient
+from pymodbus import FramerType
 from werkzeug.security import generate_password_hash, check_password_hash
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -34,6 +35,7 @@ DEFAULT_ZONES = {
 }
 ZONE_DEFAULTS = {
     "name": "", "model": "pro_em", "ip": "", "port": 502, "slave_id": 1,
+    "framer": "tcp",          # PM710: "tcp" = Modbus TCP, "rtu" = RTU sobre TCP (conversor en modo transparente)
     "voltage": "ll",          # PM710: "ll" = media fase-fase (1014), "ln" = media fase-neutro (1016)
     "fixed_costs": False,     # la factura de esta zona incluye término de potencia, alquiler y fijos
     "parent": "",             # zona en la que está incluido este medidor (para el reparto)
@@ -338,7 +340,8 @@ def read_zone(dev):
     if dev["model"] == "pm710_modbus":
         # PM710 direct floating-point map. PDU addresses are one less than
         # the register numbers in the Schneider documentation. Read-only FC03.
-        client = ModbusTcpClient(host=ip, port=int(dev.get("port", 502)), timeout=3)
+        client = ModbusTcpClient(host=ip, port=int(dev.get("port", 502)), timeout=3,
+                                 framer=FramerType.RTU if dev.get("framer") == "rtu" else FramerType.SOCKET)
         try:
             if not client.connect():
                 raise ConnectionError(f"No se pudo conectar por Modbus TCP a {ip}:{dev.get('port', 502)}")
@@ -947,6 +950,7 @@ def parse_zones(form, old_zones):
                     "name": f("name") or key, "model": model, "ip": f("ip"),
                     "port": int(f("port", "502") or 502), "slave_id": int(f("slave_id", "1") or 1),
                     "voltage": "ln" if f("voltage") == "ln" else "ll",
+                    "framer": "rtu" if f("framer") == "rtu" else "tcp",
                     "fixed_costs": bool(f("fixed_costs")), "enabled": bool(f("enabled")), "parent": f("parent"),
                     "power_alert_w": max(0.0, float(f("power_alert_w", "0") or 0)),
                     "power_alert_minutes": max(1.0, float(f("power_alert_minutes", "2") or 2))}

@@ -116,3 +116,11 @@ AVISOS POR TELEGRAM:
 CONTRASEÑA:
 Se pone en Ajustes → Seguridad. Si la olvidas, borra la línea admin_password_hash de
 config.json y reinicia la aplicación.
+
+DIAGNÓSTICO DEL SCHNEIDER PM710:
+Si la zona del PM710 no lee, ejecuta DIAGNOSTICO_PM710.bat. Prueba la conexión con el conversor,
+la lectura en Modbus TCP y en RTU sobre TCP (conversor USR-W610 en modo transparente) y otros
+Slave ID, e indica qué cambiar. Solo hace lecturas.
+El error «No response received after 3 retries» suele indicar que el W610 está en modo
+transparente: en Ajustes → Equipos elige «Protocolo (PM710): RTU sobre TCP (transparente)», o
+activa en el W610 la conversión Modbus TCP <=> RTU.
