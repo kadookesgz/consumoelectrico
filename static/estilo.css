@@ -37,3 +37,46 @@ select,input{padding:9px;border-radius:8px;background:#0b1220;color:#edf4ff;bord
 @media(max-width:760px){main{padding:12px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .wide{grid-column:span 2}
 @media(max-width:430px){.grid{grid-template-columns:minmax(0,1fr)}.full,.wide{grid-column:auto}}
+/* navegación */
+nav.top{display:flex;gap:6px 16px;flex-wrap:wrap;align-items:center;margin-bottom:18px;padding-bottom:12px;border-bottom:1px solid #25334b}
+nav.top a{text-decoration:none;color:#9aabc4;padding:6px 2px;border-bottom:2px solid transparent}
+nav.top a.on{color:#edf4ff;border-bottom-color:#54d6a0}
+nav.top a.brand{color:#edf4ff;font-weight:700;margin-right:8px}
+nav.top select{padding:6px 8px}
+/* barra resumen */
+.summary{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:14px}
+.summary .card{padding:14px 16px}
+.summary .value{font-size:clamp(20px,2.6vw,28px)}
+@media(max-width:900px){.summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* tarjetas de equipo */
+.devices{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin-bottom:14px}
+.dev{display:block;text-decoration:none;color:inherit;position:relative;border-left:4px solid var(--c,#338ced)}
+.dev:hover{border-color:#3b5072;border-left-color:var(--c,#338ced)}
+.dev.offline{background:#241418;border-color:#6b2f2f;border-left-color:#ff8a8a}
+.dev.off{opacity:.55}
+.dev .head{display:flex;justify-content:space-between;gap:8px;align-items:start}
+.dev .name{font-weight:700;font-size:15px}
+.dev .kind{font-size:11px;color:#9aabc4;border:1px solid #344761;border-radius:20px;padding:1px 7px;white-space:nowrap}
+.dev .pw{font-size:28px;font-weight:700;margin:10px 0 6px}
+.dev .kv{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:13px}
+.dev .kv span:nth-child(odd){color:#9aabc4}
+.dev .kv span:nth-child(even){text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:middle}
+.dot.online{background:#0aac23}.dot.offline{background:#ff5c5c}.dot.starting{background:#fbb315}.dot.off{background:#5b6b84}
+.dev .st{font-size:12px;color:#9aabc4;margin-top:10px;overflow-wrap:anywhere}
+.dev.offline .st{color:#ffb3b3}
+.offline-banner{background:#3a1d1d;border:1px solid #8a3434;border-radius:12px;padding:10px 14px;margin-bottom:14px;color:#ffc9c9}
+.offline-banner b{color:#fff}
+/* periodo */
+.periods{display:flex;gap:0;border:1px solid #344761;border-radius:10px;overflow:hidden}
+.periods button{border-radius:0;background:#0b1220;border-right:1px solid #344761}
+.periods button:last-child{border-right:0}
+.periods button.on{background:#23644f}
+.swatch{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:8px;vertical-align:-1px}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+tr.total td{font-weight:700;border-top:2px solid #344761}
+tr.rest td{color:#9aabc4}
+.bar-pct{display:inline-block;height:6px;border-radius:3px;background:#338ced;vertical-align:middle;margin-left:6px}
+.test-result{font-size:13px;margin-top:8px;overflow-wrap:anywhere}
+.chart.sm{height:200px}
+.value.name{font-size:20px;line-height:1.25}

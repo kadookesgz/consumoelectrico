@@ -11,7 +11,7 @@ fieldset.zone{border:1px solid #25334b;border-radius:12px;padding:6px 14px 14px;
 .save{position:sticky;bottom:0;background:#0b1220ee;padding:12px 0;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 @media(max-width:600px){.cols{grid-template-columns:1fr}}
 </style></head><body><main>
-<p><a href="/">← Volver al monitor</a>{% if is_admin and has_password %} · <a href="/salir">Cerrar sesión</a>{% endif %}</p>
+{% include "_nav.html" %}
 <h1>Ajustes</h1>
 {% with messages = get_flashed_messages() %}{% if messages %}{% for m in messages %}<p class="msg">{{ m }}</p>{% endfor %}{% endif %}{% endwith %}
 <form method="post" class="form">
@@ -35,7 +35,8 @@ fieldset.zone{border:1px solid #25334b;border-radius:12px;padding:6px 14px 14px;
 </section>
 
 <section class="card" id="equipos"><h2>Equipos</h2>
-<p class="hint">Los cambios se aplican al guardar, sin reiniciar. El identificador da nombre a la base de datos de la zona (<code>&lt;id&gt;.db</code>; la principal usa <code>shelly.db</code>) y no se puede cambiar una vez creado. Para un Shelly, la IP puede incluir el puerto (<code>192.168.1.10:8080</code>). «Dentro de» indica que ese medidor está en un circuito de otra zona, para el reparto del histórico. Si cambias el modelo o la IP de una zona, el consumo se empieza a contar desde la primera lectura del equipo nuevo.</p>
+<p class="hint">Aquí se añaden, cambian y quitan los medidores (Shelly o Schneider PM710), sin tocar el código. Los cambios se aplican al guardar, sin reiniciar. Usa «Probar conexión» para comprobar un equipo antes de guardarlo.</p>
+<p class="hint">El identificador es la clave con la que se guardan sus lecturas y no se puede cambiar una vez creado. Para un Shelly, la IP puede incluir el puerto (<code>192.168.1.10:8080</code>) y el canal es el número de pinza o salida (el Pro EM-50 tiene 0 y 1). Cada PM710 se lee a través de su propio conversor Modbus TCP (USR-W610 o similar): pon la IP del conversor, su puerto y el Slave ID del PM710. «Dentro de» indica que ese medidor está en un circuito de otro, para no contar su consumo dos veces en los totales. Si cambias el modelo o la IP de un equipo, el consumo se empieza a contar desde la primera lectura del equipo nuevo.</p>
 <input type="hidden" name="zone_count" value="{{ zones|length + 1 }}">
 {% macro zone_fields(i, key, z, is_new) %}
 <fieldset class="zone"><legend>{% if is_new %}Añadir un medidor{% else %}{{ z.name or key }}{% endif %}</legend>
@@ -45,6 +46,7 @@ fieldset.zone{border:1px solid #25334b;border-radius:12px;padding:6px 14px 14px;
 <div class="span2"><label>Nombre</label><input name="z{{ i }}_name" value="{{ z.name }}" placeholder="Nombre visible"></div>
 <div class="span2"><label>Modelo</label><select name="z{{ i }}_model">{% for m, label in models.items() %}<option value="{{ m }}" {{ 'selected' if z.model == m }}>{{ label }}</option>{% endfor %}</select></div>
 <div><label>IP</label><input name="z{{ i }}_ip" value="{{ z.ip }}" placeholder="192.168.x.x"></div>
+<div><label>Canal (Shelly)</label><input name="z{{ i }}_channel" type="number" min="0" step="1" value="{{ z.channel|default(0) }}"></div>
 <div><label>Puerto Modbus</label><input name="z{{ i }}_port" type="number" value="{{ z.port }}"></div>
 <div><label>Slave ID Modbus</label><input name="z{{ i }}_slave_id" type="number" value="{{ z.slave_id }}"></div>
 <div><label>Protocolo (PM710)</label><select name="z{{ i }}_framer"><option value="tcp" {{ 'selected' if z.framer != 'rtu' }}>Modbus TCP</option><option value="rtu" {{ 'selected' if z.framer == 'rtu' }}>RTU sobre TCP (transparente)</option></select></div>
@@ -56,12 +58,13 @@ fieldset.zone{border:1px solid #25334b;border-radius:12px;padding:6px 14px 14px;
 <div class="row" style="margin-top:12px;gap:18px">
 <label class="check"><input type="checkbox" name="z{{ i }}_enabled" value="1" {{ 'checked' if z.enabled }}> Activa</label>
 <label class="check"><input type="checkbox" name="z{{ i }}_fixed_costs" value="1" {{ 'checked' if z.fixed_costs }}> Paga término fijo y alquiler</label>
-{% if not is_new and key != default_zone %}<label class="check"><input type="checkbox" name="z{{ i }}_delete" value="1"> Borrar (deja de leerla; el .db se conserva)</label>{% endif %}
-</div></fieldset>
+{% if not is_new and key != default_zone %}<label class="check"><input type="checkbox" name="z{{ i }}_delete" value="1"> Quitar (deja de leerlo; sus datos se conservan)</label>{% endif %}
+<button type="button" class="alt" onclick="probar(this, {{ i }})">Probar conexión</button>
+</div><div class="test-result" id="test{{ i }}"></div></fieldset>
 {% endmacro %}
 {% for key, z in zones.items() %}{{ zone_fields(loop.index0, key, z, False) }}{% endfor %}
-{{ zone_fields(zones|length, '', {'name': '', 'model': 'pro_em', 'ip': '', 'port': 502, 'slave_id': 1, 'voltage': 'll', 'framer': 'tcp', 'parent': '', 'power_alert_w': 0, 'power_alert_minutes': 2, 'enabled': True, 'fixed_costs': False}, True) }}
-<p class="hint">Para añadir un medidor, rellena al menos el identificador y la IP en «Añadir un medidor».</p>
+{{ zone_fields(zones|length, '', {'name': '', 'model': 'pro_em', 'ip': '', 'port': 502, 'slave_id': 1, 'channel': 0, 'voltage': 'll', 'framer': 'tcp', 'parent': '', 'power_alert_w': 0, 'power_alert_minutes': 2, 'enabled': True, 'fixed_costs': False}, True) }}
+<p class="hint">Para añadir un medidor, rellena al menos el identificador y la IP en «Añadir un medidor» y guarda. Después aparecerá otro bloque vacío para el siguiente.</p>
 </section>
 
 <section class="card" id="avisos"><h2>Avisos</h2>
@@ -81,9 +84,9 @@ fieldset.zone{border:1px solid #25334b;border-radius:12px;padding:6px 14px 14px;
 </section>
 
 <section class="card" id="historico"><h2>Histórico</h2>
-<p class="hint">El consumo, el coste y la potencia media y máxima se guardan siempre por horas. Además se guardan las lecturas de 5 s (tensión, corriente, etc.), que ocupan mucho más: unos 6 millones de filas al año por zona.</p>
+<p class="hint">El consumo, el coste y la potencia media y máxima se guardan siempre por horas. Además se guardan las lecturas de 5 s (tensión, corriente, etc.), que ocupan mucho más: unos 6 millones de filas al año por equipo. Todo se guarda en <code>consumo.db</code>.</p>
 <label>Conservar las lecturas de 5 s durante (días, 0 = siempre)</label><input name="raw_retention_days" type="number" min="0" step="1" value="{{ cfg.raw_retention_days }}" style="max-width:240px">
-<p class="hint warn">Si pones un número, las lecturas de 5 s más antiguas se borran de forma definitiva cada hora. El resumen por horas no se borra. Haz una copia de los .db antes si quieres conservarlas.</p>
+<p class="hint warn">Si pones un número, las lecturas de 5 s más antiguas se borran de forma definitiva cada hora. El resumen por horas no se borra. Haz una copia de consumo.db antes si quieres conservarlas.</p>
 </section>
 
 <section class="card" id="seguridad"><h2>Seguridad</h2>
@@ -97,4 +100,23 @@ fieldset.zone{border:1px solid #25334b;border-radius:12px;padding:6px 14px 14px;
 </section>
 
 <div class="save"><button type="submit">Guardar ajustes y actualizar precios</button><a href="/">Cancelar</a></div>
-</form></main></body></html>
+</form></main>
+<script>
+const fmt = (v, n) => v == null ? '—' : Number(v).toLocaleString('es-ES', {maximumFractionDigits: n});
+async function probar(btn, i) {
+  const box = document.getElementById('test' + i), body = new FormData();
+  for (const k of ['model', 'ip', 'port', 'slave_id', 'channel', 'framer', 'voltage']) {
+    const el = document.querySelector('[name="z' + i + '_' + k + '"]'); if (el) body.append(k, el.value);
+  }
+  btn.disabled = true; box.className = 'test-result'; box.textContent = 'Probando…';
+  try {
+    const j = await (await fetch('/api/equipos/probar', {method: 'POST', body})).json();
+    if (j.ok) {
+      box.className = 'test-result good';
+      box.textContent = '✓ Responde en ' + j.ms + ' ms · potencia ' + fmt(j.power_w, 1) + ' W · contador ' + fmt(j.counter_kwh, 3) + ' kWh'
+        + (j.voltage != null ? ' · ' + fmt(j.voltage, 1) + ' V' : '') + (j.current != null ? ' · ' + fmt(j.current, 2) + ' A' : '') + (j.pf != null ? ' · FP ' + fmt(j.pf, 3) : '');
+    } else { box.className = 'test-result bad'; box.textContent = '✗ ' + j.error; }
+  } catch (e) { box.className = 'test-result bad'; box.textContent = '✗ No se pudo hacer la prueba: ' + e; }
+  btn.disabled = false;
+}
+</script></body></html>

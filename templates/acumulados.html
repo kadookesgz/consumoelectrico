@@ -1,0 +1,80 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Consumo eléctrico · Acumulados</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='estilo.css') }}">
+<script src="{{ url_for('static', filename='chart.umd.min.js') }}"></script>
+<script src="{{ url_for('static', filename='comun.js') }}"></script>
+</head><body><main>
+{% include "_nav.html" %}
+<section class="card" style="margin-bottom:14px"><div class="row" style="justify-content:space-between">
+<div class="periods" id="periods"><button data-p="dia">Día</button><button data-p="semana">Semana</button><button data-p="mes">Mes</button><button data-p="anio">Año</button><button data-p="rango">Rango</button></div>
+<div class="row" id="navRow"><button class="alt" id="prevBtn" title="Periodo anterior">←</button><input type="date" id="fecha"><button class="alt" id="nextBtn" title="Periodo siguiente">→</button><button class="alt" id="todayBtn">Hoy</button></div>
+<div class="row" id="rangeRow" style="display:none"><label>Desde<input type="date" id="desde"></label><label>Hasta<input type="date" id="hasta"></label><button id="rangeBtn">Consultar</button></div>
+</div></section>
+<h1 id="title" style="font-size:24px">Acumulados</h1>
+<section class="summary" style="grid-template-columns:repeat(4,minmax(0,1fr))">
+<div class="card"><div class="label">Consumo total</div><div class="value" id="tKwh">—</div><div class="small" id="tPrev"></div></div>
+<div class="card"><div class="label">Coste de energía</div><div class="value" id="tCost">—</div><div class="small">PVPC sin impuestos ni término fijo</div></div>
+<div class="card"><div class="label">Precio medio pagado</div><div class="value" id="tPrice">—</div><div class="small">€/kWh</div></div>
+<div class="card"><div class="label">Mayor consumo</div><div class="value name" id="tTop">—</div><div class="small" id="tTopNote"></div></div>
+</section>
+<section class="grid">
+<div class="card full"><h2 id="chartTitle">Consumo por equipo</h2><div class="chart" style="height:340px"><canvas id="stack"></canvas></div><p class="small">Barras apiladas: cada color es un equipo. Pasa el ratón por una barra para ver el detalle y el total.</p></div>
+<div class="card full"><h2>Tabla por equipo</h2>
+<p><a id="csv" href="#">Descargar esta tabla en CSV</a> · <a id="csvDetail" href="#">Descargar el detalle por hora/día/mes en CSV</a></p>
+<div style="overflow:auto"><table><thead><tr><th>Equipo</th><th class="num">Consumo kWh</th><th class="num">% del total</th><th class="num">Coste €</th><th class="num">Precio medio €/kWh</th><th class="num">Contador al inicio</th><th class="num">Contador al final</th><th class="num" id="prevHead">vs periodo anterior</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p class="small">«Contador» es la lectura de energía total del propio equipo (kWh) en la primera y la última lectura guardada del periodo. Los porcentajes se calculan sobre los equipos que no están dentro de otro.</p></div>
+</section></main>
+<script>
+const chart = stackedChart($('stack'));
+const params = new URLSearchParams(location.search);
+let period = params.get('periodo') || 'mes';
+let fecha = params.get('fecha') || iso(new Date());
+$('desde').value = params.get('desde') || iso(new Date(Date.now() - 6 * 864e5));
+$('hasta').value = params.get('hasta') || iso(new Date());
+function query() {
+  const q = new URLSearchParams({periodo: period});
+  if (period === 'rango') { q.set('desde', $('desde').value); q.set('hasta', $('hasta').value); } else q.set('fecha', fecha);
+  return q;
+}
+let last = null;
+async function load() {
+  document.querySelectorAll('#periods button').forEach(b => b.classList.toggle('on', b.dataset.p === period));
+  $('navRow').style.display = period === 'rango' ? 'none' : '';
+  $('rangeRow').style.display = period === 'rango' ? '' : 'none';
+  $('fecha').value = fecha;
+  const q = query();
+  history.replaceState(null, '', '/acumulados?' + q);
+  $('csv').href = '/acumulados.csv?' + q;
+  const qd = new URLSearchParams(q); qd.set('detalle', '1'); $('csvDetail').href = '/acumulados.csv?' + qd;
+  const r = await fetch('/api/acumulados?' + q), j = await r.json();
+  if (!r.ok) { $('title').innerHTML = '<span class="warn">' + esc(j.error || 'Error') + '</span>'; return; }
+  last = j;
+  $('prevHead').textContent = j.partial ? 'vs mismo tramo anterior' : 'vs periodo anterior';
+  $('title').textContent = j.title;
+  $('chartTitle').textContent = 'Consumo por ' + ({hora: 'hora', dia: 'día', mes: 'mes'}[j.group]) + ' y equipo';
+  $('tKwh').textContent = f(j.total.kwh, 2) + ' kWh';
+  $('tPrev').innerHTML = vsPrev(j.total.kwh, j.total.prev_kwh, j.partial ? 'el mismo tramo del periodo anterior' : 'periodo anterior') || 'Sin datos del periodo anterior';
+  $('tCost').textContent = eur(j.total.cost_eur);
+  $('tPrice').textContent = j.total.avg_price_eur_kwh == null ? '—' : fx(j.total.avg_price_eur_kwh, 4);
+  const top = j.rows.filter(r => !r.parent || r.rest).filter(r => r.kwh > 0).sort((a, b) => b.kwh - a.kwh)[0]
+    || j.rows.filter(r => r.kwh > 0).sort((a, b) => b.kwh - a.kwh)[0];
+  $('tTop').textContent = top ? top.name : '—';
+  $('tTopNote').textContent = top ? f(top.kwh, 2) + ' kWh · ' + f(top.pct, 1) + ' %' : '';
+  setStacked(chart, j.pretty_labels, j.series);
+  const maxPct = Math.max(1, ...j.rows.map(r => r.pct || 0));
+  $('rows').innerHTML = j.rows.map(r => '<tr class="' + (r.rest ? 'rest' : '') + '"><td>' + (r.parent ? '&nbsp;&nbsp;↳ ' : '')
+      + '<span class="swatch" style="background:' + (r.rest ? REST_COLOR : PALETTE[r.slot % PALETTE.length]) + '"></span>'
+      + (r.rest ? esc(r.name) : '<a href="/equipo/' + encodeURIComponent(r.zone) + '?desde=' + j.from + '&hasta=' + j.to + '">' + esc(r.name) + '</a>') + '</td>'
+      + '<td class="num">' + fx(r.kwh, 2) + '</td><td class="num">' + (r.pct == null ? '—' : fx(r.pct, 1) + ' %<span class="bar-pct" style="width:' + Math.round((r.pct || 0) / maxPct * 60) + 'px;background:' + (r.rest ? REST_COLOR : PALETTE[r.slot % PALETTE.length]) + '"></span>') + '</td>'
+      + '<td class="num">' + eur(r.cost_eur) + '</td><td class="num">' + (r.avg_price_eur_kwh == null ? '—' : fx(r.avg_price_eur_kwh, 4)) + '</td>'
+      + '<td class="num" title="' + esc(r.counter_start_at || '') + '">' + (r.rest ? '' : fx(r.counter_start, 1)) + '</td><td class="num" title="' + esc(r.counter_end_at || '') + '">' + (r.rest ? '' : fx(r.counter_end, 1)) + '</td>'
+      + '<td class="num">' + (r.rest ? '' : (vsPrev(r.kwh, r.prev_kwh, '').replace(' vs ', '') || '—')) + '</td></tr>').join('')
+    + '<tr class="total"><td>Total</td><td class="num">' + fx(j.total.kwh, 2) + '</td><td class="num">100 %</td><td class="num">' + eur(j.total.cost_eur) + '</td><td class="num">' + (j.total.avg_price_eur_kwh == null ? '—' : fx(j.total.avg_price_eur_kwh, 4)) + '</td><td></td><td></td><td class="num">' + (vsPrev(j.total.kwh, j.total.prev_kwh, '').replace(' vs ', '') || '—') + '</td></tr>';
+}
+document.querySelectorAll('#periods button').forEach(b => b.onclick = () => { period = b.dataset.p; load(); });
+$('prevBtn').onclick = () => { if (last && last.prev) { fecha = last.prev; load(); } };
+$('nextBtn').onclick = () => { if (last && last.next) { fecha = last.next; load(); } };
+$('todayBtn').onclick = () => { fecha = iso(new Date()); load(); };
+$('fecha').onchange = () => { if ($('fecha').value) { fecha = $('fecha').value; load(); } };
+$('rangeBtn').onclick = load;
+load();
+</script></body></html>
