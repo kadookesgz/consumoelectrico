@@ -1,5 +1,30 @@
 SHELLY + PVPC MULTIZONA
 
+NOVEDADES: 5 EQUIPOS Y ACUMULADOS
+- Pensado para 3 Shelly y 2 Schneider PM710 (o los que hagan falta). Cada PM710 se lee a través
+  de su propio conversor Modbus TCP (USR-W610 o similar).
+- Panel nuevo: arriba los totales (potencia ahora, consumo y coste de hoy, consumo del mes y
+  precio PVPC actual). Debajo, una tarjeta por equipo con su potencia, kWh de hoy y del mes,
+  contador y estado: punto verde si responde, tarjeta roja si no responde, con la hora de la
+  última lectura. Si un equipo deja de responder, aparece un aviso rojo arriba al momento.
+- Página «Acumulados»: elige día, semana, mes, año o un rango, y muévete con las flechas.
+  Barras apiladas por equipo y tabla con kWh, % del total, €, precio medio, lectura del
+  contador al principio y al final del periodo y comparación con el periodo anterior (si el
+  periodo está en curso, con el mismo tramo del anterior). Se puede descargar en CSV.
+- Detalle de cada equipo (pulsa su tarjeta): valores en directo, curva de potencia, contador
+  acumulado, tensión/corriente/factor de potencia en los PM710, comparación con el periodo
+  anterior y con el mismo periodo del año pasado, factura estimada, huecos y CSV.
+  Sustituye a la antigua página de histórico (los enlaces antiguos siguen funcionando).
+- Ajustes → Equipos: nuevos modelos Shelly (Plus/Pro 1PM, 2PM, Plug y Pro 3EM), campo «Canal»
+  y botón «Probar conexión» para comprobar un equipo antes de guardarlo.
+- Una sola base de datos, consumo.db, para todos los equipos. Al arrancar por primera vez, la
+  aplicación copia ahí shelly.db, acuario.db, schneider.db y cualquier otro .db de zona, sin
+  perder datos, y mueve los originales a la carpeta bd_antiguas como copia de seguridad.
+- El consumo sale del contador de energía del propio equipo (kWh totales): si el ordenador se
+  apaga, al volver se cuenta lo consumido mientras tanto y se reparte entre sus horas.
+- Si un equipo está dentro de otro (por ejemplo, el acuario dentro del general), indícalo en
+  «Dentro de»: los totales no lo cuentan dos veces y el de fuera aparece como «Resto de …».
+
 NOVEDADES DE ESTA VERSIÓN
 - Precios PVPC completos: se guardan también los de mañana (a partir de las 20:15) y la hora
   repetida del cambio horario. Si faltan precios de días pasados, se descargan solos y se
@@ -26,12 +51,9 @@ Zonas incluidas:
 - acuario: Shelly PM Mini Gen 3, 192.168.4.203
 - schneider: Schneider PowerLogic PM710 mediante conversor USR-W610/PUSR, 192.168.100.206:502, Modbus TCP, Slave ID 1 (solo lectura)
 
-Cada zona guarda su propio histórico en SQLite:
-- principal -> shelly.db (mantiene el histórico existente)
-- acuario -> acuario.db
-
-La aplicación comparte los precios PVPC horarios, pero muestra consumo, potencia, energía acumulada,
-coste energético y CSV por separado para cada zona. En la web usa el selector de zona.
+Todo el histórico se guarda en consumo.db (una sola base de datos con una columna por equipo).
+Las versiones anteriores usaban un archivo por zona (shelly.db, acuario.db, schneider.db): se
+importan solos la primera vez y los originales quedan en la carpeta bd_antiguas.
 
 Instalación:
 1. Detén la versión anterior.
@@ -39,8 +61,8 @@ Instalación:
 3. Ejecuta INSTALAR_Y_ARRANCAR.bat.
 4. Abre http://127.0.0.1:5000.
 
-Para conservar datos, copia todos los .db (shelly.db, acuario.db, schneider.db...) y config.json
-de la instalación anterior a esta carpeta. El programa crea las bases de datos que falten.
+Para conservar datos, copia consumo.db (o, si vienes de una versión anterior, todos los .db:
+shelly.db, acuario.db, schneider.db...) y config.json de la instalación anterior a esta carpeta.
 La aplicación necesita las carpetas templates y static junto a shelly_pvpc_web.py. El Shelly PM Mini Gen 3 se lee mediante PM1.GetStatus (no Switch.GetStatus, porque es un medidor sin relé).
 La estimación de factura sigue usando los ajustes globales configurados en Ajustes.
 
@@ -75,20 +97,20 @@ Si la IP del servidor cambia, usa la nueva IP o configura una reserva DHCP en el
 
 
 INTEGRACIÓN SCHNEIDER POWERLOGIC PM710:
-- Selecciona “Schneider PowerLogic PM710” en el selector de zona.
+- Pulsa su tarjeta en el panel, o elígelo en «Detalle de equipo…».
 - En Ajustes → Equipos puedes elegir la tensión fase-fase (registro 1014) o fase-neutro (1016).
 - Conexión: Modbus TCP al conversor 192.168.100.206, puerto 502, Slave ID 1.
 - La aplicación realiza exclusivamente lecturas Modbus FC03 (Holding Registers); no escribe parámetros en el contador.
 - Lee registros directos de coma flotante para energía activa total (1000), potencia activa total (1006), factor de potencia (1012), tensión media entre fases (1014), corriente media (1018) y frecuencia (1020). La dirección PDU usada por Modbus es el número de registro documental menos uno.
-- El histórico se guarda separado en schneider.db. Los históricos Shelly existentes permanecen en shelly.db y acuario.db.
+- Para el segundo PM710, añádelo en Ajustes → Equipos con la IP de su conversor, su puerto y su Slave ID, y pulsa «Probar conexión».
 - Instala la dependencia nueva con el entorno de Python de esta aplicación: pip install -r requirements.txt.
 - Requisito de red: el ordenador que ejecuta esta aplicación debe poder alcanzar 192.168.100.206:502. Si está en otra subred, comprueba las rutas/VLAN y que el conversor acepte conexiones Modbus TCP.
 - La decodificación usa el formato IEEE-754 de 32 bits con orden de registros alto-bajo. Antes de confiar en las cifras, compara tensión, potencia, corriente y energía con la pantalla/lectura del contador; si aparecen valores absurdos, puede variar el orden de palabras o el mapa configurado en el conversor.
 
 
 CONSULTA DEL HISTÓRICO:
-- En el monitor, pulsa “Consultar histórico” (o abre http://127.0.0.1:5000/historico).
-- Elige zona y fechas, o usa los atajos: Hoy, Ayer, Últimos 7 días, Últimos 30 días, Este mes, Mes anterior, Todo.
+- Pulsa la tarjeta de un equipo en el panel (o abre http://127.0.0.1:5000/equipo/principal).
+- Elige fechas, o usa los atajos: Hoy, Ayer, Últimos 7 días, Últimos 30 días, Este mes, Mes anterior, Todo.
 - “Agrupar por” en Automático usa horas hasta 3 días, días hasta 3 meses y meses para periodos más largos.
 - Muestra consumo, coste de energía, precio medio pagado, potencia media y máxima, gráficas y una tabla por periodo.
 - “Huecos sin datos” lista los intervalos de más de 5 minutos sin lecturas (aplicación parada o medidor sin respuesta).

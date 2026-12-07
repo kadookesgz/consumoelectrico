@@ -1,0 +1,6 @@
+<nav class="top"><a href="/" class="brand">⚡ Consumo eléctrico</a>
+<a href="/" class="{{ 'on' if active == 'panel' }}">Panel</a>
+<a href="/acumulados" class="{{ 'on' if active == 'acumulados' }}">Acumulados</a>
+<span class="navdev"><select onchange="if(this.value)location='/equipo/'+this.value" aria-label="Detalle de un equipo"><option value="">Detalle de equipo…</option>{% for key in order %}<option value="{{ key }}" {{ 'selected' if active == 'equipo' and zone == key }}>{{ zones[key].name or key }}</option>{% endfor %}</select></span>
+<a href="/ajustes" class="{{ 'on' if active == 'ajustes' }}">Ajustes</a>{% if is_admin and has_password %}<a href="/salir">Cerrar sesión</a>{% endif %}</nav>
+{% if not has_password %}<div class="banner">Los ajustes no tienen contraseña: cualquiera en tu red puede cambiarlos. <a href="/ajustes#seguridad">Poner una contraseña</a></div>{% endif %}

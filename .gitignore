@@ -15,3 +15,6 @@ venv/
 app.log*
 app.console.log
 config.json.tmp
+
+# Copias de las bases de datos antiguas (una por zona) tras pasarlas a consumo.db
+bd_antiguas/
